@@ -1334,11 +1334,11 @@ export async function processJsonDataAsync(
     }
     console.log(`Found ${segmentTypes.size} segment types:`, Array.from(segmentTypes))
 
-    // Remove "By Region" (and similar) from segment types - these are geography dimensions, not segments
-    segmentTypes.delete('By Region')
+    // Pure geography pseudo-segment types (no product dimension) — process separately below.
+    // "By Region" stays in segment types so filters and charts get hierarchy + records like other segments.
     segmentTypes.delete('By State')
     segmentTypes.delete('By Country')
-    console.log(`Segment types after removing geography types:`, Array.from(segmentTypes))
+    console.log(`Segment types after removing geography-only types:`, Array.from(segmentTypes))
 
     // Filter out geographies that only exist in segmentation structure but have no actual data
     // in value/volume files (e.g., "Global" when only region/country-level data exists)
@@ -1395,9 +1395,8 @@ export async function processJsonDataAsync(
       await new Promise(resolve => setImmediate(resolve))
     }
 
-    // Process "By Region" data separately for geography-based records
-    // These records are NOT added to segment types but provide data for region/country geographies
-    const geoSegmentTypes = ['By Region', 'By State', 'By Country']
+    // Geography-only segment types (not shown as product segments in typical dashboards)
+    const geoSegmentTypes = ['By State', 'By Country']
     for (const geoSegType of geoSegmentTypes) {
       // Check if this geo segment type exists in the structure data
       const hasGeoSegType = Object.values(structureData).some(
@@ -1434,7 +1433,6 @@ export async function processJsonDataAsync(
         )
         volumeRecords.push(...volumeRecs)
       }
-      // Also process "By Region" geography records for volume
       for (const geoSegType of geoSegmentTypes) {
         const hasGeoSegType = Object.values(structureData).some(
           (geo: any) => geo && typeof geo === 'object' && geo[geoSegType]
@@ -1472,7 +1470,7 @@ export async function processJsonDataAsync(
     
     // Build metadata
     const metadata: Metadata = {
-      market_name: 'Normothermic Machine Perfusion Market',
+      market_name: 'Chronic Urticaria Therapeutics Market',
       market_type: 'Market Analysis',
       industry: 'Healthcare & Pharmaceuticals',
       years: allYears,

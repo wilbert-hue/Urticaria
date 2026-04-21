@@ -10,6 +10,60 @@ interface ComparisonTableProps {
   height?: number
 }
 
+/** CAGR horizon end (fixed forecast terminal in this dashboard). */
+const TABLE_CAGR_END_YEAR = 2033
+/** Default CAGR base year when segment has a positive value. */
+const TABLE_CAGR_START_PRIMARY = 2026
+/** Late-entry segments (e.g. Phase 3): no 2026 base — use 2028–2033. */
+const TABLE_CAGR_START_LATE = 2028
+
+function seriesValue(timeSeries: Record<number, number>, year: number): number {
+  let v = (timeSeries as Record<number, number | undefined>)[year]
+  if (v === undefined || v === null) {
+    v = (timeSeries as Record<string, number | undefined>)[String(year)]
+  }
+  const n = typeof v === 'number' ? v : parseFloat(String(v))
+  return Number.isFinite(n) ? n : 0
+}
+
+function computeCagrPercent(startVal: number, endVal: number, startYear: number, endYear: number): number {
+  if (startVal <= 0 || endVal <= 0 || endYear <= startYear) return 0
+  const periods = endYear - startYear
+  return (Math.pow(endVal / startVal, 1 / periods) - 1) * 100
+}
+
+function getComparisonTableMetrics(timeSeries: Record<number, number>) {
+  const endYear = TABLE_CAGR_END_YEAR
+  const endVal = seriesValue(timeSeries, endYear)
+
+  let startYear = TABLE_CAGR_START_PRIMARY
+  let startVal = seriesValue(timeSeries, startYear)
+  if (startVal <= 0) {
+    startYear = TABLE_CAGR_START_LATE
+    startVal = seriesValue(timeSeries, startYear)
+  }
+
+  const cagr = computeCagrPercent(startVal, endVal, startYear, endYear)
+  const growth = startVal > 0 ? ((endVal - startVal) / startVal) * 100 : 0
+
+  const sparkline: number[] = []
+  for (let y = startYear; y <= endYear; y++) {
+    sparkline.push(seriesValue(timeSeries, y))
+  }
+
+  return {
+    /** Value column: CAGR base year only (2026 or 2028), not terminal year. */
+    displayValue: startVal,
+    valueYear: startYear,
+    terminalValue: endVal,
+    cagrWindowStart: startYear,
+    cagrWindowEnd: endYear,
+    cagr,
+    growth,
+    sparkline,
+  }
+}
+
 export function ComparisonTable({ title, height = 600 }: ComparisonTableProps) {
   const { data, filters } = useDashboardStore()
   const [sortField, setSortField] = useState<string>('geography')
@@ -26,40 +80,28 @@ export function ComparisonTable({ title, height = 600 }: ComparisonTableProps) {
     // Filter data
     const filtered = filterData(dataset, filters)
 
-    // Get the selected year (use base year or middle of range)
-    const year = filters.yearRange[0] + Math.floor((filters.yearRange[1] - filters.yearRange[0]) / 2)
-    const startYear = filters.yearRange[0]
-    const endYear = filters.yearRange[1]
-
-    // Helper function to parse CAGR (handles string, number, or null)
-    const parseCAGR = (cagr: any): number => {
-      if (cagr === null || cagr === undefined) return 0
-      if (typeof cagr === 'number') return cagr
-      if (typeof cagr === 'string') {
-        // Extract number from string like "5.2%" or "5.2"
-        const cagrStr = cagr.replace('%', '').trim()
-        return parseFloat(cagrStr) || 0
+    const rows = filtered.map(record => {
+      const m = getComparisonTableMetrics(record.time_series)
+      return {
+        geography: record.geography,
+        segment: record.segment,
+        segmentType: record.segment_type,
+        currentValue: m.displayValue,
+        valueYear: m.valueYear,
+        terminalValue: m.terminalValue,
+        cagrWindowStart: m.cagrWindowStart,
+        cagrWindowEnd: m.cagrWindowEnd,
+        growth: m.growth,
+        cagr: m.cagr,
+        marketShare: 0,
+        sparkline: m.sparkline,
       }
-      return 0
-    }
+    })
 
-    // Transform to table format
-    return filtered.map(record => ({
-      geography: record.geography,
-      segment: record.segment,
-      segmentType: record.segment_type,
-      currentValue: record.time_series[year] || 0,
-      startValue: record.time_series[startYear] || 0,
-      endValue: record.time_series[endYear] || 0,
-      growth: record.time_series[startYear] > 0 
-        ? (((record.time_series[endYear] || 0) - (record.time_series[startYear] || 0)) / record.time_series[startYear] * 100)
-        : 0,
-      cagr: parseCAGR(record.cagr),
-      marketShare: record.market_share || 0,
-      sparkline: Object.entries(record.time_series)
-        .filter(([y]) => parseInt(y) >= startYear && parseInt(y) <= endYear)
-        .sort(([a], [b]) => parseInt(a) - parseInt(b))
-        .map(([, value]) => value)
+    const totalTerminal = rows.reduce((s, r) => s + r.terminalValue, 0)
+    return rows.map(r => ({
+      ...r,
+      marketShare: totalTerminal > 0 ? (r.terminalValue / totalTerminal) * 100 : 0,
     }))
   }, [data, filters])
 
@@ -93,15 +135,25 @@ export function ComparisonTable({ title, height = 600 }: ComparisonTableProps) {
   }
 
   const exportToCSV = () => {
-    const headers = ['Geography', 'Segment', 'Type', 'Current Value', 'Growth %', 'CAGR %', 'Market Share %']
+    const headers = [
+      'Geography',
+      'Segment',
+      'Type',
+      'Value base year',
+      `Value (${TABLE_CAGR_START_PRIMARY} or ${TABLE_CAGR_START_LATE})`,
+      'Growth %',
+      'CAGR %',
+      `Share % (${TABLE_CAGR_END_YEAR})`,
+    ]
     const rows = sortedData.map(row => [
       row.geography,
       row.segment,
       row.segmentType,
+      String(row.valueYear),
       row.currentValue.toFixed(2),
       row.growth.toFixed(2),
       typeof row.cagr === 'number' ? row.cagr.toFixed(2) : '0.00',
-      row.marketShare.toFixed(2)
+      row.marketShare.toFixed(2),
     ])
     
     const csv = [headers, ...rows].map(row => row.join(',')).join('\n')
@@ -148,11 +200,6 @@ export function ComparisonTable({ title, height = 600 }: ComparisonTableProps) {
     )
   }
 
-  const year = filters.yearRange[0] + Math.floor((filters.yearRange[1] - filters.yearRange[0]) / 2)
-  const valueUnit = filters.dataType === 'value' 
-    ? `${data.metadata.currency} ${data.metadata.value_unit}`
-    : data.metadata.volume_unit
-
   return (
     <div className="w-full min-w-0 overflow-hidden">
       <div className="mb-4 flex justify-between items-center">
@@ -160,9 +207,6 @@ export function ComparisonTable({ title, height = 600 }: ComparisonTableProps) {
           <h3 className="text-lg font-semibold text-black">
             {title || 'Data Comparison Table'}
           </h3>
-          <p className="text-sm text-black mt-1">
-            Year: {year} | Values in {valueUnit}
-          </p>
         </div>
         <button
           onClick={exportToCSV}
@@ -201,6 +245,9 @@ export function ComparisonTable({ title, height = 600 }: ComparisonTableProps) {
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
                 Type
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
+                Value year
               </th>
               <th 
                 className="px-4 py-3 text-right text-xs font-medium text-black uppercase tracking-wider cursor-pointer hover:bg-gray-100"
@@ -243,7 +290,7 @@ export function ComparisonTable({ title, height = 600 }: ComparisonTableProps) {
                 onClick={() => handleSort('marketShare')}
               >
                 <div className="flex items-center justify-end gap-1">
-                  Share %
+                  Share % ({TABLE_CAGR_END_YEAR})
                   {sortField === 'marketShare' && (
                     sortDirection === 'asc' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />
                   )}
@@ -262,6 +309,9 @@ export function ComparisonTable({ title, height = 600 }: ComparisonTableProps) {
                 </td>
                 <td className="px-4 py-3 text-sm text-black">
                   {row.segmentType}
+                </td>
+                <td className="px-4 py-3 text-sm text-black tabular-nums">
+                  {row.valueYear}
                 </td>
                 <td className="px-4 py-3 text-sm text-right font-medium text-black">
                   {row.currentValue.toFixed(2)}

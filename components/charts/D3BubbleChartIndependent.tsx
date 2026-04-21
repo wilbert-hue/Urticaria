@@ -11,6 +11,7 @@ import { CascadeFilter } from '@/components/filters/CascadeFilter'
 import { BusinessTypeFilter } from '@/components/filters/BusinessTypeFilter'
 import { Layers, ChevronDown, X, Tag, Plus } from 'lucide-react'
 import type { DataRecord } from '@/lib/types'
+import { getOrderedSegmentTypesForFilters } from '@/lib/segment-type-order'
 
 // Wrapper components for opportunity matrix filters
 function OpportunityGeographyMultiSelect() {
@@ -229,15 +230,49 @@ export function D3BubbleChartIndependent({ title, height = 500 }: BubbleChartPro
   const [tooltipData, setTooltipData] = useState<BubbleDataPoint | null>(null)
   const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 })
   const [maxBubbles, setMaxBubbles] = useState(50) // Slider for bubble count
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [debugInfo, setDebugInfo] = useState<any>(null)
   
   // Use opportunity filters when in coherent-opportunity mode, otherwise use regular filters
   const isOpportunityMode = selectedChartGroup === 'coherent-opportunity'
   const activeFilters = isOpportunityMode ? opportunityFilters : filters
   const updateActiveFilters = isOpportunityMode ? updateOpportunityFilters : updateFilters
-  
-  // State for error messages
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [debugInfo, setDebugInfo] = useState<any>(null)
+
+  const orderedSegmentTypesForChart = useMemo(() => {
+    if (!data?.dimensions?.segments) return [] as string[]
+    const keys = Object.keys(data.dimensions.segments)
+    let ordered = getOrderedSegmentTypesForFilters(keys, activeFilters.geographies || [])
+    if (activeFilters.dataType === 'volume' && data.data?.volume?.geography_segment_matrix) {
+      const volumeSegTypes = new Set(
+        data.data.volume.geography_segment_matrix.map((r: DataRecord) => r.segment_type)
+      )
+      const vf = ordered.filter(type => volumeSegTypes.has(type))
+      if (vf.length > 0) ordered = vf
+    }
+    return ordered
+  }, [data, activeFilters.geographies, activeFilters.dataType])
+
+  useEffect(() => {
+    if (!data?.dimensions?.segments) return
+    const keys = Object.keys(data.dimensions.segments)
+    let allowed = getOrderedSegmentTypesForFilters(keys, activeFilters.geographies || [])
+    if (activeFilters.dataType === 'volume' && data.data?.volume?.geography_segment_matrix) {
+      const volumeSegTypes = new Set(
+        data.data.volume.geography_segment_matrix.map((r: DataRecord) => r.segment_type)
+      )
+      const vf = allowed.filter(type => volumeSegTypes.has(type))
+      if (vf.length > 0) allowed = vf
+    }
+    if (allowed.length > 0 && !allowed.includes(activeFilters.segmentType ?? '')) {
+      updateActiveFilters({ segmentType: allowed[0], segments: [], advancedSegments: [] } as any)
+    }
+  }, [
+    data,
+    activeFilters.geographies,
+    activeFilters.dataType,
+    activeFilters.segmentType,
+    updateActiveFilters,
+  ])
 
   // Debug: Log when component renders with opportunity mode
   useEffect(() => {
@@ -271,7 +306,9 @@ export function D3BubbleChartIndependent({ title, height = 500 }: BubbleChartPro
   // For regular mode: Keep existing logic
   const selectedGeography = activeFilters.geographies.length > 0 ? activeFilters.geographies[0] : 
     (data?.dimensions?.geographies?.all_geographies?.[0] || '')
-  const selectedSegmentType = activeFilters.segmentType || 
+  const selectedSegmentType =
+    activeFilters.segmentType ||
+    orderedSegmentTypesForChart[0] ||
     (data?.dimensions?.segments ? Object.keys(data.dimensions.segments)[0] : '')
 
   // Get hierarchy for cascade filter (for opportunity mode)
@@ -1569,13 +1606,11 @@ export function D3BubbleChartIndependent({ title, height = 500 }: BubbleChartPro
               }}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm text-black"
             >
-              {data?.dimensions?.segments ? Object.keys(data.dimensions.segments)
-                // Show all segment types for both value and volume data
-                .map(option => (
+              {orderedSegmentTypesForChart.map(option => (
                 <option key={option} value={option}>
                   {option}
                 </option>
-              )) : null}
+              ))}
             </select>
           </div>
         </div>

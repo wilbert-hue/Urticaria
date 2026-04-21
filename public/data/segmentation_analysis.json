@@ -1,28 +1,38 @@
 {
   "Global": {
+    "By Drug Class": {
+      "Antihistamines": {},
+      "Monoclonal Antibodies": {
+        "Xolair (omalizumab)": {},
+        "Dupixent (dupilumab)": {},
+        "Omlyclo (omalizumab-igec)": {}
+      },
+      "Bruton tyrosine kinase (BTK) inhibitors - Rhapsido Remibrutinib (Adult)": {},
+      "Phase 3 (Rhapsido Remibrutinib (Pediatric); Barzolvolimab, JYB1904 (ozureprubart) & Others)": {}
+    },
     "By Type": {
-      "Sub-Normothermic Perfusion (20–34°C)": {},
-      "Warm or Normothermic Perfusion (35–37°C)": {}
+      "Brand/Biosimilars": {},
+      "Generic": {}
     },
-    "By Organ Type": {
-      "Liver": {},
-      "Heart": {},
-      "Lung": {},
-      "Kidney": {},
-      "Others (Pancreas, Small bowel / Intestine, Composite Tissues / Limb Perfusion (emerging use cases))": {}
+    "By Form": {
+      "Tablets": {},
+      "Capsules": {},
+      "Syrup": {},
+      "Injectable": {}
     },
-    "Application / Use Case": {
-      "Organ Preservation": {},
-      "Viability Assessment": {},
-      "Physiologic Transport": {},
-      "Reconditioning Marginal Organs": {},
-      "Others (Research Use / Protocol development)": {}
+    "By Route of Administration": {
+      "Oral": {},
+      "Subcutaneous": {}
     },
-    "By End User": {
-      "Hospitals & Clinics": {},
-      "Specialty Clinic/Centers": {},
-      "Transplant Centers": {},
-      "Others (Research Institutes/Centers, Organ Procurement Organizations, etc.)": {}
+    "By Age": {
+      "Pediatric": {},
+      "Adult": {},
+      "Geriatric": {}
+    },
+    "By Distribution Channel": {
+      "Hospital Pharmacies": {},
+      "Retail Pharmacies": {},
+      "Online Pharmacies": {}
     },
     "By Region": {
       "North America": {
@@ -32,8 +42,8 @@
       "Europe": {
         "U.K.": {},
         "Germany": {},
-        "Italy": {},
         "France": {},
+        "Italy": {},
         "Spain": {},
         "Russia": {},
         "Rest of Europe": {}
@@ -43,20 +53,25 @@
         "India": {},
         "Japan": {},
         "South Korea": {},
-        "ASEAN": {},
         "Australia": {},
+        "ASEAN": {},
         "Rest of Asia Pacific": {}
       },
       "Latin America": {
         "Brazil": {},
-        "Argentina": {},
         "Mexico": {},
+        "Argentina": {},
         "Rest of Latin America": {}
       },
-      "Middle East & Africa": {
+      "Middle East": {
         "GCC": {},
+        "Israel": {},
+        "Rest of Middle East": {}
+      },
+      "Africa": {
         "South Africa": {},
-        "Rest of Middle East & Africa": {}
+        "North Africa": {},
+        "Central Africa": {}
       }
     }
   }

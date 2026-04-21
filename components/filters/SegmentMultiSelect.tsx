@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useDashboardStore } from '@/lib/store'
+import { getOrderedSegmentTypesForFilters } from '@/lib/segment-type-order'
 import { Check, ChevronDown } from 'lucide-react'
 
 export function SegmentMultiSelect() {
@@ -195,12 +196,15 @@ export function SegmentMultiSelect() {
     })
   }
 
+  const segmentTypes = useMemo(() => {
+    if (!data) return [] as string[]
+    const all = Object.keys(data.dimensions.segments)
+    return getOrderedSegmentTypesForFilters(all, filters.geographies)
+  }, [data, filters.geographies])
+
   if (!data) return null
 
   const selectedCount = filters.segments.length
-  // Get all available segment types
-  const allSegmentTypes = Object.keys(data.dimensions.segments)
-  const segmentTypes = allSegmentTypes
 
   return (
     <div className="space-y-4" ref={dropdownRef}>

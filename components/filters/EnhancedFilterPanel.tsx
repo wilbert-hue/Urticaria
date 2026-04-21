@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useDashboardStore } from '@/lib/store'
+import { getOrderedSegmentTypesForFilters } from '@/lib/segment-type-order'
 import { GeographyMultiSelect } from './GeographyMultiSelect'
 import { BusinessTypeFilter } from './BusinessTypeFilter'
 import { YearRangeSlider } from './YearRangeSlider'
@@ -58,6 +59,36 @@ export function EnhancedFilterPanel() {
       setSelectedSegmentType(firstSegmentType)
     }
   }, [filters.segmentType, data])
+
+  const segmentTypes = useMemo(() => {
+    if (!data) return [] as string[]
+    const allSegmentTypes = Object.keys(data.dimensions.segments)
+    const ordered = getOrderedSegmentTypesForFilters(allSegmentTypes, filters.geographies)
+    if (filters.dataType === 'volume') {
+      const volumeRecords = data.data.volume.geography_segment_matrix
+      const volumeSegTypes = new Set(volumeRecords.map(r => r.segment_type))
+      const filtered = ordered.filter(type => volumeSegTypes.has(type))
+      return filtered.length > 0 ? filtered : ordered
+    }
+    return ordered
+  }, [data, filters.dataType, filters.geographies])
+
+  useEffect(() => {
+    if (!data) return
+    const keys = Object.keys(data.dimensions.segments)
+    let allowed = getOrderedSegmentTypesForFilters(keys, filters.geographies)
+    if (filters.dataType === 'volume') {
+      const volumeRecords = data.data.volume.geography_segment_matrix
+      const volumeSegTypes = new Set(volumeRecords.map(r => r.segment_type))
+      const vf = allowed.filter(type => volumeSegTypes.has(type))
+      if (vf.length > 0) allowed = vf
+    }
+    if (!allowed.includes(selectedSegmentType) && allowed.length > 0) {
+      const next = allowed[0]
+      setSelectedSegmentType(next)
+      updateFilters({ segmentType: next, segments: [] })
+    }
+  }, [data, filters.geographies, filters.dataType, selectedSegmentType, updateFilters])
 
   // When switching data type (value/volume), keep the current segment type if it exists in both datasets
   // This allows seamless switching between value and volume data for the same segment types
@@ -246,18 +277,6 @@ export function EnhancedFilterPanel() {
   }
 
   if (!data) return null
-
-  // Get all segment types
-  // For volume mode, only show segment types that have actual volume records
-  const allSegmentTypes = Object.keys(data.dimensions.segments)
-  const segmentTypes = filters.dataType === 'volume'
-    ? (() => {
-        const volumeRecords = data.data.volume.geography_segment_matrix
-        const volumeSegTypes = new Set(volumeRecords.map(r => r.segment_type))
-        const filtered = allSegmentTypes.filter(type => volumeSegTypes.has(type))
-        return filtered.length > 0 ? filtered : allSegmentTypes
-      })()
-    : allSegmentTypes
 
   return (
     <div className="bg-white rounded-lg shadow-sm p-2.5 space-y-2">
