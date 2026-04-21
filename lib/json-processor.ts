@@ -1470,7 +1470,7 @@ export async function processJsonDataAsync(
     
     // Build metadata
     const metadata: Metadata = {
-      market_name: 'Chronic Urticaria Therapeutics Market',
+      market_name: 'Chronic Spontaneous Urticaria Market',
       market_type: 'Market Analysis',
       industry: 'Healthcare & Pharmaceuticals',
       years: allYears,

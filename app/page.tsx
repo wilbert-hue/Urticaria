@@ -204,7 +204,7 @@ export default function DashboardPage() {
                 Coherent Dashboard
               </h1>
               <h2 className="text-sm text-black">
-                {dashboardName || 'Global Chronic Urticaria Therapeutics Market'}
+                {dashboardName || 'Global Chronic Spontaneous Urticaria Market'}
               </h2>
             </div>
           </div>
